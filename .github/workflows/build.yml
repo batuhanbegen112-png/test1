@@ -22,7 +22,7 @@ jobs:
 
           git clone --depth 1 --recursive https://github.com/Linifadomra/Dobby.git dobby-src
 
-          cd dobby- PY
+          cd dobby-src
 
           mkdir -p build
           cd build
