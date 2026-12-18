@@ -39,7 +39,7 @@ jobs:
 
           s = s.replace(
               "cdecl(common_closure_bridge_handler)@PAGE",
-              ":pg_hi21:common_closure_bridge_handler"
+              ":pg_hi21_nc:common_closure_bridge_handler"
           )
 
           p.write_text(s)
