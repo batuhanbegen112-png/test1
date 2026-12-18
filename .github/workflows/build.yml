@@ -16,7 +16,10 @@ jobs:
           set -euxo pipefail
           git clone --depth 1 --recursive https://github.com/jmpews/Dobby.git dobby-src
           cd dobby-src
-          find source -name "*.asm" -exec sed -i 's/@PAGEOFF/:lo12:/g; s/@PAGE/:pg_hi21:/g' {} +
+          grep -rl '@PAGE' source | while read -r f; do
+            sed -i -E 's/([A-Za-z_][A-Za-z0-9_.]*)@PAGEOFF/:lo12:\1/g; s/([A-Za-z_][A-Za-z0-9_.]*)@PAGE/:pg_hi21:\1/g' "$f"
+          done
+          grep -rn 'pg_hi21\|lo12' source/TrampolineBridge/ClosureTrampolineBridge/arm64/ || true
           mkdir -p build
           cd build
           cmake .. \
