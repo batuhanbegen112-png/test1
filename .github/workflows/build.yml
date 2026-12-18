@@ -20,37 +20,9 @@ jobs:
         run: |
           set -euxo pipefail
 
-          git clone --depth 1 --recursive https://github.com/jmpews/Dobby.git dobby-src
+          git clone --depth 1 --recursive https://github.com/Linifadomra/Dobby.git dobby-src
 
-          cd dobby-src
-
-          ASM="source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm"
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          p = Path("source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm")
-          s = p.read_text()
-
-          s = s.replace(
-              "cdecl(common_closure_bridge_handler)@PAGEOFF",
-              ":lo12:common_closure_bridge_handler"
-          )
-
-          s = s.replace(
-              "cdecl(common_closure_bridge_handler)@PAGE",
-              ":pg_hi21_nc:common_closure_bridge_handler"
-          )
-
-          p.write_text(s)
-
-          lines = s.splitlines()
-          for i, line in enumerate(lines):
-              if "common_closure_bridge_handler" in line:
-                  print(f"{i+1}: {line}")
-
-          assert "@PAGE" not in s
-          PY
+          cd dobby- PY
 
           mkdir -p build
           cd build
