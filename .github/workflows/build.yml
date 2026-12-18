@@ -1,50 +1,85 @@
 name: build
+
 on: [push, workflow_dispatch]
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
+
     steps:
       - uses: actions/checkout@v5
+
       - uses: nttld/setup-ndk@v1
         id: ndk
         with:
           ndk-version: r23b
-      - name: dobby
+
+      - name: Download and build Dobby
         env:
           NDK: ${{ steps.ndk.outputs.ndk-path }}
         run: |
           set -euxo pipefail
+
           git clone --depth 1 --recursive https://github.com/jmpews/Dobby.git dobby-src
+
           cd dobby-src
-          grep -rl '@PAGE' source | while read -r f; do
-            sed -i -E 's/([A-Za-z_][A-Za-z0-9_.]*)@PAGEOFF/:lo12:\1/g; s/([A-Za-z_][A-Za-z0-9_.]*)@PAGE/:pg_hi21:\1/g' "$f"
-          done
-          grep -rn 'pg_hi21\|lo12' source/TrampolineBridge/ClosureTrampolineBridge/arm64/ || true
+
+          ASM="source/TrampolineBridge/ClosureTrampolineBridge/arm64/closure_bridge_arm64.asm"
+
+          sed -i \
+            's/common_closure_bridge_handler@PAGEOFF/:lo12:common_closure_bridge_handler/g' "$ASM"
+
+          sed -i \
+            's/common_closure_bridge_handler@PAGE/:pg_hi21:common_closure_bridge_handler/g' "$ASM"
+
+          grep -n 'common_closure_bridge_handler' "$ASM"
+
           mkdir -p build
           cd build
+
           cmake .. \
-            -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a \
             -DANDROID_PLATFORM=android-23 \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
             -DDOBBY_GENERATE_SHARED=ON
-          make -j4
+
+          cmake --build . -j2
+
           mkdir -p ../../prebuilt/arm64-v8a ../../prebuilt/include
+
           cp ../include/dobby.h ../../prebuilt/include/
-          cp libdobby.so ../../prebuilt/arm64-v8a/ || cp libdobby.a ../../prebuilt/arm64-v8a/
-      - name: menu
+
+          if [ -f libdobby.so ]; then
+            cp libdobby.so ../../prebuilt/arm64-v8a/
+          elif [ -f libdobby.a ]; then
+            cp libdobby.a ../../prebuilt/arm64-v8a/
+          else
+            find . -name 'libdobby*'
+            exit 1
+          fi
+
+      - name: Build menu
         env:
           NDK: ${{ steps.ndk.outputs.ndk-path }}
         run: |
           set -euxo pipefail
+
           cmake -S . -B out \
-            -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a \
             -DANDROID_PLATFORM=android-23 \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build out -j4
-      - uses: actions/upload-artifact@v4
+
+          cmake --build out -j2
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: libmenu
-          path: out/libmenu.so
+          name: libmenu-arm64
+          path: |
+            out/libmenu.so
+            prebuilt/arm64-v8a/*
+            prebuilt/include/dobby.h
+          if-no-files-found: error
