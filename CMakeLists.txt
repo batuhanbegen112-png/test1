@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.18)
+project(menu CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O2")
+
+add_library(menu SHARED menu.cpp)
+
+find_library(log_lib log)
+target_link_libraries(menu ${log_lib} android dl)
+
+set(DOBBY_DIR ${CMAKE_SOURCE_DIR}/prebuilt/${ANDROID_ABI})
+include_directories(${CMAKE_SOURCE_DIR}/prebuilt/include)
+if(EXISTS ${DOBBY_DIR}/libdobby.so)
+  add_library(dobby SHARED IMPORTED)
+  set_target_properties(dobby PROPERTIES IMPORTED_LOCATION ${DOBBY_DIR}/libdobby.so)
+else()
+  add_library(dobby STATIC IMPORTED)
+  set_target_properties(dobby PROPERTIES IMPORTED_LOCATION ${DOBBY_DIR}/libdobby.a)
+endif()
+target_link_libraries(menu dobby)
