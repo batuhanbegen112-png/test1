@@ -4,29 +4,43 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: nttld/setup-ndk@v1
         id: ndk
         with:
-          ndk-version: r26d
+          ndk-version: r23b
       - name: dobby
+        env:
+          NDK: ${{ steps.ndk.outputs.ndk-path }}
         run: |
+          set -euxo pipefail
           git clone --depth 1 --recursive https://github.com/jmpews/Dobby.git dobby-src
-          mkdir -p dobby-src/build && cd dobby-src/build
-          cmake .. -DCMAKE_TOOLCHAIN_FILE=${{ steps.ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 -DCMAKE_BUILD_TYPE=Release \
-            -DDOBBY_GENERATE_SHARED=ON -DDOBBY_ARCH_ARM64=ON
-          make -j$(nproc)
+          cd dobby-src
+          find source -name "*.asm" -exec sed -i 's/@PAGEOFF/:lo12:/g; s/@PAGE/:pg_hi21:/g' {} +
+          mkdir -p build
+          cd build
+          cmake .. \
+            -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-23 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+            -DDOBBY_GENERATE_SHARED=ON
+          make -j4
           mkdir -p ../../prebuilt/arm64-v8a ../../prebuilt/include
-          find / -name "libdobby.so" 2>/dev/null | head -1 | xargs -r -I{} cp {} ../../prebuilt/arm64-v8a/
-          find / -name "libdobby.a" 2>/dev/null | head -1 | xargs -r -I{} cp {} ../../prebuilt/arm64-v8a/
-          find / -name "dobby.h" 2>/dev/null | head -1 | xargs -r -I{} cp {} ../../prebuilt/include/
+          cp ../include/dobby.h ../../prebuilt/include/
+          cp libdobby.so ../../prebuilt/arm64-v8a/ || cp libdobby.a ../../prebuilt/arm64-v8a/
       - name: menu
+        env:
+          NDK: ${{ steps.ndk.outputs.ndk-path }}
         run: |
+          set -euxo pipefail
           cmake -S . -B out \
-            -DCMAKE_TOOLCHAIN_FILE=${{ steps.ndk.outputs.ndk-path }}/build/cmake/android.toolchain.cmake \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 -DCMAKE_BUILD_TYPE=Release
-          cmake --build out -j$(nproc)
+            -DCMAKE_TOOLCHAIN_FILE=$NDK/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-23 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build out -j4
       - uses: actions/upload-artifact@v4
         with:
           name: libmenu
